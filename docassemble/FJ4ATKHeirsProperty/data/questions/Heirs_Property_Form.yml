@@ -1,0 +1,2409 @@
+metadata:
+  title: "Probate Questionnaire"
+  short_title: "Probate Questionnaire"
+  description: |
+    This tool collects details about a person who died, their family, and the things
+    they owned. It helps you put the information in one place.
+  language: "en"
+  jurisdiction: "TODO — the state or court this interview is filed in"
+---
+# Assembled by Phase 9 (da_assembler) — effective settings for this run.
+# House style:
+#   {
+#     "back_button": true,
+#     "edit_buttons": true,
+#     "final_screen": true,
+#     "include": [
+#       "docassemble.base:basic-questions.yml"
+#     ],
+#     "list_style": "one_at_a_time",
+#     "modules": [
+#       "docassemble.base.util"
+#     ],
+#     "navigation": true,
+#     "progress_bar": true,
+#     "review_screens": "per_section",
+#     "section_intros": true,
+#     "welcome_screen": true
+#   }
+# Deployment config:
+#   {
+#     "docx_template_filename": "heirs_property_form_template.md",
+#     "exit_button_url": "https://example.org/",
+#     "include_basic_questions": true,
+#     "jurisdiction": "TODO — the state or court this interview is filed in",
+#     "language": "en"
+#   }
+---
+include:
+  - docassemble.base:basic-questions.yml
+---
+modules:
+  - docassemble.base.util
+  - .helpers
+---
+objects:
+  - creditor_list: DAList.using(object_type=DAObject, complete_attribute='complete')
+  - former_spouse_list: DAList.using(object_type=DAObject, complete_attribute='complete')
+  - other_state_list: DAList.using(object_type=DAObject, complete_attribute='complete')
+  - personal_property_list: DAList.using(object_type=DAObject, complete_attribute='complete')
+  - will_beneficiary_list: DAList.using(object_type=DAObject, complete_attribute='complete')
+  - heir_children: HeirList.using(object_type=DAObject, complete_attribute='complete', title='Children', one='child', example='son, adopted daughter, stepson', gate_label='Had children', section_key='heirs_children')
+  - heir_grandchildren: HeirList.using(object_type=DAObject, complete_attribute='complete', title='Grandchildren', one='grandchild', example="granddaughter, Maria's son", gate_label='Had grandchildren', section_key='heirs_grandchildren')
+  - heir_siblings: HeirList.using(object_type=DAObject, complete_attribute='complete', title='Brothers and Sisters', one='brother or sister', example='sister, half-brother', gate_label='Had brothers or sisters', section_key='heirs_siblings')
+  - heir_parents: HeirList.using(object_type=DAObject, complete_attribute='complete', title='Parents', one='parent', example='mother, adoptive father', gate_label='Knows who the parents were', section_key='heirs_parents')
+---
+features:
+  navigation: True
+  progress bar: True
+  question back button: True
+---
+sections:
+  - intro: Welcome
+  - about_the_people: About the People
+  - family_and_former_spouses: Family and Former Spouses
+  - heirs: Heirs
+    subsections:
+      - heirs_children: Children
+      - heirs_grandchildren: Grandchildren
+      - heirs_siblings: Brothers and Sisters
+      - heirs_parents: Parents
+  - property: Property
+  - cash_and_insurance: Cash and Insurance
+  - other_assets: Other Assets
+  - will_and_probate: Will and Probate
+  - death_and_documents: Death and Documents
+  - sign_here: Sign Here
+  - review: Review
+  - done: Finished
+---
+# skipped: client_address: replaced by client_address
+# skipped: decedent_last_known_address: replaced by decedent_last_known_address
+# skipped: property_with_deceased_former_spouse_address: replaced by property_with_deceased_former_spouse_address
+# skipped: real_property_address: replaced by real_property_address
+# skipped: automobiles_trucks_boats_trailers: replaced by personal_property_type
+# skipped: household_furniture_appliances: replaced by personal_property_type
+# skipped: collections_art_antiques_jewelry: replaced by personal_property_type
+# skipped: automobiles: replaced by personal_property_type
+# skipped: boats: replaced by personal_property_type
+# skipped: recreational_vehicles: replaced by personal_property_type
+# skipped: motor_home: replaced by personal_property_type
+# skipped: business_machinery_equipment: replaced by personal_property_type
+# skipped: personal_equipment_tools: replaced by personal_property_type
+# skipped: farm_ranch_machinery_equipment: replaced by personal_property_type
+# skipped: livestock: replaced by personal_property_type
+# note: No explicit optional markings were found, so all kept and created fields are required when shown.
+# note: A client_is_surviving_spouse gate was added because the form conditions some marriage fields on 'If a surviving spouse' without an existing yes/no controller.
+# note: A will_contest gate was added because the will contest reason field applies only if someone will contest the Will.
+# note: A former_spouse_deceased gate was added inside the former_spouse repeat group to condition the former spouse date of death.
+# note: The personal property category lines were replaced by one personal_property_type choice field in a single personal_property repeat group.
+# note: Asset type gates were added for cash, life insurance, annuities, IRAs, stocks or bonds, retirement accounts, U.S. savings bonds, and other assets because those lines may not apply.
+# note: probate_contest_person was gated because the form asks for a name only if such a person exists.
+# note: Feedback round 1 — questions about the decedent or other people now accept "I don't know".
+#   Yes/No gates use yesnomaybe (None = unknown; list gates use `is True`).
+#   Fill-ins have a *_unknown checkbox that hides the field. The mandatory block and item
+#   code blocks ask for the *_unknown flag, never the hidden value; displays check the flag first.
+#   ynu() comes from helpers.py.
+# note: Feedback round 2 — Beneficiaries and Their Children were combined into one Heirs
+#   section with subsections for children, grandchildren, brothers and sisters, and parents.
+#   All four lists are HeirList objects (helpers.py) and share one set of generic questions;
+#   the words each list uses (title, one, example, gate_label, section_key) are set in objects.
+---
+
+# =========================================================================
+# DYNAMIC EXIT URL — driven by launch-time url_args
+# Only the final_screen (successful completion) uses the dynamic URL.
+# Early exits (not_florida_exit) keep a static legal-services-finder URL.
+# =========================================================================
+code: |
+  org_exit_urls = {
+    'CLS': {
+      'intake': 'https://www.legalaccessforall.org/gethelp/',
+      'home': 'https://www.legalaccessforall.org/',
+    },
+    'LASOCBA': {
+      'intake': 'https://www.legalaidocba.org/apply-for-legal-assistance/',
+      'home': 'https://www.legalaidocba.org',
+    },
+  }
+  default_exit_url = 'https://floridajustice4alltoolkit.com/'
+
+  referring_org = str(url_args.get('referringOrg', '')).strip().upper()
+  benefits_list = [b for b in str(url_args.get('benefitsReceived', '')).split(',') if b.strip()]
+  has_benefits = len(benefits_list) > 0
+
+  if referring_org in org_exit_urls:
+    completion_exit_url = org_exit_urls[referring_org]['intake'] if has_benefits else org_exit_urls[referring_org]['home']
+  else:
+    completion_exit_url = default_exit_url
+
+  if referring_org in org_exit_urls and has_benefits:
+    completion_exit_message = "When you're ready, select **Exit** below to apply for free legal help."
+  else:
+    completion_exit_message = "When you're ready, select **Exit** below to find more free legal resources."
+
+---
+mandatory: True
+code: |
+  welcome_screen
+  # about_the_people
+  client_name
+  client_address_street
+  relation_to_decedent
+  decedent_name
+  decedent_date_of_birth_unknown
+  decedent_social_security_number_unknown
+  decedent_last_known_address_unknown
+  decedent_date_of_death_unknown
+  decedent_state_of_domicile_unknown
+  decedent_county_of_domicile_unknown
+  decedent_state_of_death_unknown
+  decedent_county_of_death_unknown
+  review_about_the_people_done
+  # family_and_former_spouses
+  married_at_death
+  if married_at_death:
+      date_of_marriage_unknown
+      client_is_surviving_spouse
+      if client_is_surviving_spouse:
+          surviving_spouse_marriage_length
+          spouse_resided_other_states
+          other_state_list.there_are_any = spouse_resided_other_states is True
+          other_state_list.gather()
+  decedent_divorced
+  former_spouse_list.there_are_any = decedent_divorced is True
+  former_spouse_list.gather()
+  property_with_deceased_former_spouse
+  if property_with_deceased_former_spouse:
+      property_with_deceased_former_spouse_address_unknown
+  review_family_and_former_spouses_done
+  # heirs
+  heir_children.gather()
+  heir_grandchildren.gather()
+  heir_siblings.gather()
+  heir_parents.gather()
+  review_heirs_done
+  # property
+  real_property_exists
+  if real_property_exists:
+      real_property_address_unknown
+      real_property_fmv_unknown
+      real_property_ownership_unknown
+      real_property_mortgage_balance_unknown
+      real_property_homestead
+  personal_property_exists
+  personal_property_list.there_are_any = personal_property_exists is True
+  personal_property_list.gather()
+  if real_property_exists:
+      attachment_deeds
+  if needs_titles:
+      attachment_titles
+  review_property_done
+  # cash_and_insurance
+  has_cash
+  if has_cash:
+      cash_unknown
+  bank_account_exists
+  if bank_account_exists:
+      bank_account_joint
+      bank_account_beneficiary_unknown
+  has_life_insurance
+  if has_life_insurance:
+      life_insurance_fmv_unknown
+      life_insurance_beneficiary_unknown
+  has_annuity
+  if has_annuity:
+      annuity_fmv_unknown
+      annuity_employer_unknown
+      annuity_beneficiary_unknown
+  review_cash_and_insurance_done
+  # other_assets
+  has_ira
+  if has_ira:
+      ira_fmv_unknown
+      ira_employer_unknown
+      ira_beneficiary_unknown
+  has_stocks_bonds
+  if has_stocks_bonds:
+      stocks_bonds_fmv_unknown
+      stocks_bonds_employer_unknown
+      stocks_bonds_beneficiary_unknown
+  has_retirement
+  if has_retirement:
+      retirement_fmv_unknown
+      retirement_employer_unknown
+      retirement_beneficiary_unknown
+  has_us_savings_bonds
+  if has_us_savings_bonds:
+      us_savings_bonds_unknown
+  owned_business
+  has_other_assets
+  if has_other_assets:
+      other_assets_unknown
+  safe_deposit_box
+  review_other_assets_done
+  # will_and_probate
+  has_will
+  if has_will:
+      will_date_unknown
+      codicil_exists
+      if codicil_exists:
+          codicil_date_unknown
+      will_original_or_copy_unknown
+      will_current_location_unknown
+      will_contest
+      if will_contest:
+          will_contest_reason_unknown
+      has_will_beneficiaries
+      will_beneficiary_list.there_are_any = has_will_beneficiaries is True
+      will_beneficiary_list.gather()
+      personal_representative_unknown
+      alternate_personal_representative_unknown
+  has_probate_contest_person
+  if has_probate_contest_person:
+      probate_contest_person_unknown
+  has_trust
+  review_will_and_probate_done
+  # death_and_documents
+  access_original_death_certificate
+  if not access_original_death_certificate:
+      access_original_death_certificate_reason
+  proof_funeral_bill_paid
+  death_in_facility
+  if death_in_facility:
+      facility_bill_paid
+  creditors_exists
+  creditor_list.there_are_any = creditors_exists is True
+  creditor_list.gather()
+  has_fee_waiver_application
+  if has_fee_waiver_application:
+      attachment_indigent_status
+  if has_will:
+      attachment_will
+  attachment_funeral_bill
+  if creditors_exists:
+      attachment_creditor_bills
+  if access_original_death_certificate:
+      attachment_death_certificate
+  review_death_and_documents_done
+  # sign_here
+  client_signature
+  client_signature_date
+  review_sign_here_done
+  set_conditional_defaults
+  final_review_done
+  final_screen
+---
+code: |
+  # family_and_former_spouses
+  if not married_at_death:
+      date_of_marriage = None
+      client_is_surviving_spouse = False
+      surviving_spouse_marriage_length = 0
+      spouse_resided_other_states = False
+  else:
+      if not client_is_surviving_spouse:
+          surviving_spouse_marriage_length = 0
+          spouse_resided_other_states = False
+  if not property_with_deceased_former_spouse:
+      property_with_deceased_former_spouse_address_street = ""
+      property_with_deceased_former_spouse_address_unit = ""
+      property_with_deceased_former_spouse_address_city = ""
+      property_with_deceased_former_spouse_address_state = ""
+      property_with_deceased_former_spouse_address_zip = ""
+  # property
+  if not real_property_exists:
+      real_property_address_street = ""
+      real_property_address_unit = ""
+      real_property_address_city = ""
+      real_property_address_state = ""
+      real_property_address_zip = ""
+      real_property_fmv = 0
+      real_property_ownership = ""
+      real_property_mortgage_balance = 0
+      real_property_homestead = False
+      attachment_deeds = None
+  if not needs_titles:
+      attachment_titles = None
+  # cash_and_insurance
+  if not has_cash:
+      cash = 0
+  if not bank_account_exists:
+      bank_account_joint = False
+      bank_account_beneficiary = ""
+  if not has_life_insurance:
+      life_insurance_fmv = 0
+      life_insurance_beneficiary = ""
+  if not has_annuity:
+      annuity_fmv = 0
+      annuity_employer = ""
+      annuity_beneficiary = ""
+  # other_assets
+  if not has_ira:
+      ira_fmv = 0
+      ira_employer = ""
+      ira_beneficiary = ""
+  if not has_stocks_bonds:
+      stocks_bonds_fmv = 0
+      stocks_bonds_employer = ""
+      stocks_bonds_beneficiary = ""
+  if not has_retirement:
+      retirement_fmv = 0
+      retirement_employer = ""
+      retirement_beneficiary = ""
+  if not has_us_savings_bonds:
+      us_savings_bonds = ""
+  if not has_other_assets:
+      other_assets = ""
+  # will_and_probate
+  if not has_will:
+      will_date = None
+      codicil_exists = False
+      codicil_date = None
+      will_original_or_copy = ""
+      will_current_location = ""
+      will_contest = False
+      will_contest_reason = ""
+      has_will_beneficiaries = False
+      personal_representative = ""
+      alternate_personal_representative = ""
+      attachment_will = None
+  else:
+      if not codicil_exists:
+          codicil_date = None
+      if not will_contest:
+          will_contest_reason = ""
+  if not has_probate_contest_person:
+      probate_contest_person = ""
+  # death_and_documents
+  if access_original_death_certificate:
+      access_original_death_certificate_reason = ""
+  else:
+      attachment_death_certificate = None
+  if not death_in_facility:
+      facility_bill_paid = False
+  if not creditors_exists:
+      attachment_creditor_bills = None
+  if not has_fee_waiver_application:
+      attachment_indigent_status = None
+  set_conditional_defaults = True
+---
+# about_the_people
+---
+id: client_name
+section: about_the_people
+question: |
+  What is your full name?
+fields:
+  - Full name: client_name
+    datatype: text
+    hint: e.g., Jane Smith
+---
+id: client_address
+section: about_the_people
+question: |
+  What is your address?
+fields:
+  - Street address: client_address_street
+    datatype: text
+    hint: e.g., 123 Main Street
+  - Apartment or unit: client_address_unit
+    datatype: text
+    required: False
+    hint: e.g., Apt 2
+  - City: client_address_city
+    datatype: text
+    hint: e.g., Springfield
+  - State: client_address_state
+    datatype: text
+    hint: e.g., Florida
+  - Postal code: client_address_zip
+    datatype: text
+    hint: e.g., 12345
+---
+id: relation_to_decedent
+section: about_the_people
+question: |
+  What is your relationship to the person who died?
+fields:
+  - Relationship: relation_to_decedent
+    datatype: text
+    hint: e.g., daughter
+---
+id: decedent_name
+section: about_the_people
+question: |
+  What was the full name of the person who died?
+fields:
+  - Full name: decedent_name
+    datatype: text
+    hint: e.g., Jane Smith
+---
+id: decedent_date_of_birth
+section: about_the_people
+question: |
+  What was the date of birth of the person who died?
+subquestion: |
+  This is on their birth certificate.
+fields:
+  - Date of birth: decedent_date_of_birth
+    hide if: decedent_date_of_birth_unknown
+    datatype: date
+  - I don't know: decedent_date_of_birth_unknown
+    datatype: yesno
+---
+id: decedent_social_security_number
+section: about_the_people
+question: |
+  What was the Social Security number of the person who died?
+subquestion: |
+  This is on their Social Security card.
+fields:
+  - Social Security number: decedent_social_security_number
+    hide if: decedent_social_security_number_unknown
+    datatype: text
+  - I don't know: decedent_social_security_number_unknown
+    datatype: yesno
+---
+id: decedent_last_known_address
+section: about_the_people
+question: |
+  What was the last address where the person who died lived?
+fields:
+  - Street address: decedent_last_known_address_street
+    hide if: decedent_last_known_address_unknown
+    datatype: text
+    hint: e.g., 123 Main Street
+  - Apartment or unit: decedent_last_known_address_unit
+    hide if: decedent_last_known_address_unknown
+    datatype: text
+    required: False
+    hint: e.g., Apt 2
+  - City: decedent_last_known_address_city
+    hide if: decedent_last_known_address_unknown
+    datatype: text
+    hint: e.g., Springfield
+  - State: decedent_last_known_address_state
+    hide if: decedent_last_known_address_unknown
+    datatype: text
+    hint: e.g., Florida
+  - Postal code: decedent_last_known_address_zip
+    hide if: decedent_last_known_address_unknown
+    datatype: text
+    hint: e.g., 12345
+  - I don't know this address: decedent_last_known_address_unknown
+    datatype: yesno
+---
+id: decedent_date_of_death
+section: about_the_people
+question: |
+  What was the date of death of the person who died?
+subquestion: |
+  This is on the death certificate.
+fields:
+  - Date of death: decedent_date_of_death
+    hide if: decedent_date_of_death_unknown
+    datatype: date
+  - I don't know: decedent_date_of_death_unknown
+    datatype: yesno
+---
+id: decedent_state_of_domicile
+section: about_the_people
+question: |
+  What state did the person who died live in?
+subquestion: |
+  This is their legal home state.
+fields:
+  - State: decedent_state_of_domicile
+    hide if: decedent_state_of_domicile_unknown
+    datatype: text
+  - I don't know: decedent_state_of_domicile_unknown
+    datatype: yesno
+---
+id: decedent_county_of_domicile
+section: about_the_people
+question: |
+  What county did the person who died live in?
+subquestion: |
+  This is their legal home county.
+fields:
+  - County: decedent_county_of_domicile
+    hide if: decedent_county_of_domicile_unknown
+    datatype: text
+  - I don't know: decedent_county_of_domicile_unknown
+    datatype: yesno
+---
+id: decedent_state_of_death
+section: about_the_people
+question: |
+  What state did the person who died pass away in?
+fields:
+  - State of death: decedent_state_of_death
+    hide if: decedent_state_of_death_unknown
+    datatype: text
+  - I don't know: decedent_state_of_death_unknown
+    datatype: yesno
+---
+id: decedent_county_of_death
+section: about_the_people
+question: |
+  What county did the person who died pass away in?
+fields:
+  - County of death: decedent_county_of_death
+    hide if: decedent_county_of_death_unknown
+    datatype: text
+  - I don't know: decedent_county_of_death_unknown
+    datatype: yesno
+---
+# family_and_former_spouses
+---
+id: married_at_death
+section: family_and_former_spouses
+question: |
+  Was the person who died married when they died?
+subquestion: |
+  This means a legal marriage.
+yesnomaybe: married_at_death
+---
+id: date_of_marriage
+section: family_and_former_spouses
+question: |
+  What is the date of the marriage?
+subquestion: |
+  This is the legal marriage date.
+fields:
+  - Marriage date: date_of_marriage
+    hide if: date_of_marriage_unknown
+    datatype: date
+  - I don't know: date_of_marriage_unknown
+    datatype: yesno
+---
+id: client_is_surviving_spouse
+section: family_and_former_spouses
+question: |
+  Are you the surviving husband, wife, or partner?
+subquestion: |
+  This means your husband, wife, or partner died.
+field: client_is_surviving_spouse
+buttons:
+  - "No": False
+  - "Yes": True
+---
+id: surviving_spouse_marriage_length
+section: family_and_former_spouses
+question: |
+  How many years were you and the person who died married?
+fields:
+  - Years married: surviving_spouse_marriage_length
+    datatype: integer
+    min: 0
+    hint: e.g., 20
+---
+id: spouse_resided_other_states
+section: family_and_former_spouses
+question: |
+  Did you and the person who died live in states other than Florida?
+yesnomaybe: spouse_resided_other_states
+---
+id: list_states_other_than_florida
+section: family_and_former_spouses
+question: |
+  What is one state where you and the person who died lived?
+fields:
+  - State name: other_state_list[i].list_states_other_than_florida
+    datatype: text
+    hint: e.g., Georgia
+---
+id: other_state_another
+section: family_and_former_spouses
+question: |
+  Do you have another other state?
+field: other_state_list.there_is_another
+buttons:
+  - "No": False
+  - "Yes": True
+---
+code: |
+  other_state_list[i].list_states_other_than_florida
+  other_state_list[i].complete = True
+---
+id: decedent_divorced
+section: family_and_former_spouses
+question: |
+  Was the person who died ever divorced?
+subquestion: |
+  This includes a final divorce.
+yesnomaybe: decedent_divorced
+---
+id: former_spouse_name
+section: family_and_former_spouses
+question: |
+  What is the name of one former husband, wife, or partner?
+subquestion: |
+  If you don't know the full name, write what you know.
+fields:
+  - Former partner name: former_spouse_list[i].former_spouse_name
+    datatype: text
+    hint: e.g., Jane Smith
+---
+id: former_spouse_divorce_date
+section: family_and_former_spouses
+question: |
+  What is the divorce date for this former husband, wife, or partner?
+subquestion: |
+  This is the date the divorce ended.
+fields:
+  - Divorce date: former_spouse_list[i].former_spouse_divorce_date
+    hide if: former_spouse_list[i].former_spouse_divorce_date_unknown
+    datatype: date
+  - I don't know: former_spouse_list[i].former_spouse_divorce_date_unknown
+    datatype: yesno
+---
+id: former_spouse_deceased
+section: family_and_former_spouses
+question: |
+  Is this former husband, wife, or partner dead?
+yesnomaybe: former_spouse_list[i].former_spouse_deceased
+---
+id: former_spouse_date_of_death
+section: family_and_former_spouses
+question: |
+  What is the date of death for this former husband, wife, or partner?
+subquestion: |
+  This is on the death certificate.
+fields:
+  - Death date: former_spouse_list[i].former_spouse_date_of_death
+    hide if: former_spouse_list[i].former_spouse_date_of_death_unknown
+    datatype: date
+  - I don't know: former_spouse_list[i].former_spouse_date_of_death_unknown
+    datatype: yesno
+---
+id: former_spouse_another
+section: family_and_former_spouses
+question: |
+  Do you have another former spouse?
+field: former_spouse_list.there_is_another
+buttons:
+  - "No": False
+  - "Yes": True
+---
+code: |
+  former_spouse_list[i].former_spouse_name
+  former_spouse_list[i].former_spouse_divorce_date_unknown
+  former_spouse_list[i].former_spouse_deceased
+  if former_spouse_list[i].former_spouse_deceased:
+      former_spouse_list[i].former_spouse_date_of_death_unknown
+  former_spouse_list[i].complete = True
+---
+id: property_with_deceased_former_spouse
+section: family_and_former_spouses
+question: |
+  Did the person who died own property with a former husband, wife, or partner who died?
+subquestion: |
+  This means property owned together.
+yesnomaybe: property_with_deceased_former_spouse
+---
+id: property_with_deceased_former_spouse_address
+section: family_and_former_spouses
+question: |
+  What is the address of that property?
+fields:
+  - Street address: property_with_deceased_former_spouse_address_street
+    hide if: property_with_deceased_former_spouse_address_unknown
+    datatype: text
+    hint: e.g., 123 Main Street
+  - Apartment or unit: property_with_deceased_former_spouse_address_unit
+    hide if: property_with_deceased_former_spouse_address_unknown
+    datatype: text
+    required: False
+    hint: e.g., Apt 2
+  - City: property_with_deceased_former_spouse_address_city
+    hide if: property_with_deceased_former_spouse_address_unknown
+    datatype: text
+    hint: e.g., Springfield
+  - State: property_with_deceased_former_spouse_address_state
+    hide if: property_with_deceased_former_spouse_address_unknown
+    datatype: text
+    hint: e.g., Florida
+  - Postal code: property_with_deceased_former_spouse_address_zip
+    hide if: property_with_deceased_former_spouse_address_unknown
+    datatype: text
+    hint: e.g., 12345
+  - I don't know this address: property_with_deceased_former_spouse_address_unknown
+    datatype: yesno
+---
+# heirs
+# One opening question per list sets the subsection. The generic HeirList
+# blocks after them are shared by all four lists (x is the list, i the person).
+---
+id: heir_children_has_any
+section: heirs_children
+question: |
+  Did the person who died have any children?
+subquestion: |
+  Include adopted, biological, and stepchildren, and children who have died.
+yesnomaybe: heir_children.has_any
+---
+id: heir_grandchildren_has_any
+section: heirs_grandchildren
+question: |
+  Did the person who died have any grandchildren?
+subquestion: |
+  Include grandchildren who have died.
+yesnomaybe: heir_grandchildren.has_any
+---
+id: heir_siblings_has_any
+section: heirs_siblings
+question: |
+  Did the person who died have any brothers or sisters?
+subquestion: |
+  Include half-brothers, half-sisters, and any who have died.
+yesnomaybe: heir_siblings.has_any
+---
+# Two buttons, not three: for this question "No" and "I don't know" mean the same thing.
+id: heir_parents_has_any
+section: heirs_parents
+question: |
+  Do you know who the parents of the person who died were?
+subquestion: |
+  Include parents who have died.
+field: heir_parents.has_any
+buttons:
+  - "Yes": True
+  - "No, I don't know": False
+---
+generic object: HeirList
+code: |
+  x.there_are_any = x.has_any is True
+---
+generic object: HeirList
+id: heir_name
+section: ${ x.section_key }
+question: |
+  Tell us about ${ "one" if i == 0 else "another" } ${ x.one } of the person who died.
+subquestion: |
+  If you don't know the full name, write what you know. Leave the relationship blank if you don't know it.
+fields:
+  - Name: x[i].heir_name
+    datatype: text
+    hint: e.g., Jane Smith
+  - How are they related?: x[i].heir_relationship
+    datatype: text
+    required: False
+    hint: e.g., ${ x.example }
+---
+generic object: HeirList
+id: heir_living
+section: ${ x.section_key }
+question: |
+  Is ${ x[i].heir_name } still living?
+yesnomaybe: x[i].heir_living
+---
+generic object: HeirList
+id: heir_date_of_death
+section: ${ x.section_key }
+question: |
+  When did ${ x[i].heir_name } die?
+subquestion: |
+  This is on the death certificate.
+fields:
+  - Date of death: x[i].heir_date_of_death
+    hide if: x[i].heir_date_of_death_unknown
+    datatype: date
+  - I don't know: x[i].heir_date_of_death_unknown
+    datatype: yesno
+---
+generic object: HeirList
+id: heir_address
+section: ${ x.section_key }
+question: |
+  What is the address of ${ x[i].heir_name }?
+subquestion: |
+  If you only know an old address, enter that.
+fields:
+  - Street address: x[i].heir_address_street
+    hide if: x[i].heir_address_unknown
+    datatype: text
+    hint: e.g., 123 Main Street
+  - Apartment or unit: x[i].heir_address_unit
+    hide if: x[i].heir_address_unknown
+    datatype: text
+    required: False
+    hint: e.g., Apt 2
+  - City: x[i].heir_address_city
+    hide if: x[i].heir_address_unknown
+    datatype: text
+    hint: e.g., Springfield
+  - State: x[i].heir_address_state
+    hide if: x[i].heir_address_unknown
+    datatype: text
+    hint: e.g., Florida
+  - Postal code: x[i].heir_address_zip
+    hide if: x[i].heir_address_unknown
+    datatype: text
+    hint: e.g., 12345
+  - I don't know their address: x[i].heir_address_unknown
+    datatype: yesno
+---
+generic object: HeirList
+id: heir_date_of_birth
+section: ${ x.section_key }
+question: |
+  What is the date of birth of ${ x[i].heir_name }?
+subquestion: |
+  This is on their birth certificate.
+fields:
+  - Date of birth: x[i].heir_date_of_birth
+    hide if: x[i].heir_date_of_birth_unknown
+    datatype: date
+  - I don't know: x[i].heir_date_of_birth_unknown
+    datatype: yesno
+---
+generic object: HeirList
+id: heir_another
+section: ${ x.section_key }
+question: |
+  Is there another ${ x.one } you know of?
+subquestion: |
+  So far you told us about ${ comma_and_list([person.heir_name for person in x.elements]) }.
+field: x.there_is_another
+buttons:
+  - "No": False
+  - "Yes": True
+---
+# A person who died: ask only the date of death.
+# Living, or not known: ask the address and date of birth.
+generic object: HeirList
+code: |
+  x[i].heir_name
+  x[i].heir_living
+  if x[i].heir_living is False:
+      x[i].heir_date_of_death_unknown
+  else:
+      x[i].heir_address_unknown
+      x[i].heir_date_of_birth_unknown
+  x[i].complete = True
+---
+# property
+---
+id: real_property_exists
+section: property
+question: |
+  Did the person who died own real property?
+subquestion: |
+  Real property means land and buildings.
+yesnomaybe: real_property_exists
+---
+id: real_property_address
+section: property
+question: |
+  What is the address of the real property?
+fields:
+  - Street address: real_property_address_street
+    hide if: real_property_address_unknown
+    datatype: text
+    hint: e.g., 123 Main Street
+  - Unit number: real_property_address_unit
+    hide if: real_property_address_unknown
+    datatype: text
+    required: False
+    hint: e.g., Apt 2
+  - City: real_property_address_city
+    hide if: real_property_address_unknown
+    datatype: text
+    hint: e.g., Springfield
+  - State: real_property_address_state
+    hide if: real_property_address_unknown
+    datatype: text
+    hint: e.g., Florida
+  - Postal code: real_property_address_zip
+    hide if: real_property_address_unknown
+    datatype: text
+    hint: e.g., 12345
+  - I don't know this address: real_property_address_unknown
+    datatype: yesno
+---
+id: real_property_fmv
+section: property
+question: |
+  What is the fair market value of the real property?
+subquestion: |
+  Fair market value is the price it would sell for.
+fields:
+  - Property value: real_property_fmv
+    hide if: real_property_fmv_unknown
+    datatype: currency
+    min: 0
+  - I don't know: real_property_fmv_unknown
+    datatype: yesno
+---
+id: real_property_ownership
+section: property
+question: |
+  Did the person who died own the real property solely or jointly?
+fields:
+  - Sole or joint: real_property_ownership
+    hide if: real_property_ownership_unknown
+    datatype: text
+    hint: e.g., solely
+  - I don't know: real_property_ownership_unknown
+    datatype: yesno
+---
+id: real_property_mortgage_balance
+section: property
+question: |
+  What is the mortgage balance on the real property?
+subquestion: |
+  This is the amount still owed on the loan.
+fields:
+  - Mortgage balance: real_property_mortgage_balance
+    hide if: real_property_mortgage_balance_unknown
+    datatype: currency
+    min: 0
+  - I don't know: real_property_mortgage_balance_unknown
+    datatype: yesno
+---
+id: real_property_homestead
+section: property
+question: |
+  Is the real property a homestead?
+subquestion: |
+  Homestead means the family home.
+yesnomaybe: real_property_homestead
+---
+id: personal_property_exists
+section: property
+question: |
+  Did the person who died own personal property?
+subquestion: |
+  Personal property means things like cars and furniture.
+yesnomaybe: personal_property_exists
+---
+id: personal_property_type
+section: property
+question: |
+  What kind of personal property is this item?
+fields:
+  - Property type: personal_property_list[i].personal_property_type
+    datatype: checkboxes
+    choices:
+      - Cars, trucks, boats, and trailers
+      - Household furniture and appliances
+      - Collections, art, antiques, and valuable jewelry
+      - Recreational vehicles
+      - Mobile home
+      - Business machinery and equipment
+      - Personal equipment and tools
+      - Farm or ranch machinery and equipment
+      - Livestock
+    hint: e.g., Household furniture and appliances
+---
+id: personal_property_current_location
+section: property
+question: |
+  Where is this personal property now?
+fields:
+  - Current location: personal_property_list[i].personal_property_current_location
+    hide if: personal_property_list[i].personal_property_current_location_unknown
+    datatype: text
+    hint: e.g., the family home
+  - I don't know: personal_property_list[i].personal_property_current_location_unknown
+    datatype: yesno
+---
+id: personal_property_fmv
+section: property
+question: |
+  What is the fair market value of this item?
+subquestion: |
+  Fair market value is the price it would sell for.
+fields:
+  - Item value: personal_property_list[i].personal_property_fmv
+    hide if: personal_property_list[i].personal_property_fmv_unknown
+    datatype: currency
+    min: 0
+  - I don't know: personal_property_list[i].personal_property_fmv_unknown
+    datatype: yesno
+---
+id: personal_property_ownership
+section: property
+question: |
+  Did the person who died own this item solely or jointly?
+fields:
+  - Ownership: personal_property_list[i].personal_property_ownership
+    hide if: personal_property_list[i].personal_property_ownership_unknown
+    datatype: text
+    hint: e.g., solely
+  - I don't know: personal_property_list[i].personal_property_ownership_unknown
+    datatype: yesno
+---
+id: personal_property_loan_balance
+section: property
+question: |
+  What is the loan balance on this item?
+subquestion: |
+  This is the amount still owed on the loan.
+fields:
+  - Loan balance: personal_property_list[i].personal_property_loan_balance
+    hide if: personal_property_list[i].personal_property_loan_balance_unknown
+    datatype: currency
+    min: 0
+  - I don't know: personal_property_list[i].personal_property_loan_balance_unknown
+    datatype: yesno
+---
+id: personal_property_another
+section: property
+question: |
+  Do you have another personal property?
+field: personal_property_list.there_is_another
+buttons:
+  - "No": False
+  - "Yes": True
+---
+code: |
+  personal_property_list[i].personal_property_type
+  personal_property_list[i].personal_property_current_location_unknown
+  personal_property_list[i].personal_property_fmv_unknown
+  personal_property_list[i].personal_property_ownership_unknown
+  personal_property_list[i].personal_property_loan_balance_unknown
+  personal_property_list[i].complete = True
+---
+reconsider: True
+code: |
+  titled_property_types = [
+      "Cars, trucks, boats, and trailers",
+      "Recreational vehicles",
+      "Motor home",
+  ]
+  needs_titles = personal_property_exists and any(
+      t in item.personal_property_type.true_values()
+      for item in personal_property_list
+      for t in titled_property_types
+  )
+---
+id: attachment_deeds
+section: property
+question: |
+  Upload the deeds for the real property.
+subquestion: |
+  Deeds should show the property owner.
+fields:
+  - Property deeds: attachment_deeds
+    required: False
+    datatype: file
+---
+id: attachment_titles
+section: property
+question: |
+  Upload the titles for vehicles, boats, or mobile homes.
+subquestion: |
+  Titles should show the owner's name.
+fields:
+  - Titles: attachment_titles
+    required: False
+    datatype: file
+---
+# cash_and_insurance
+---
+id: has_cash
+section: cash_and_insurance
+question: |
+  Did the person who died have cash?
+subquestion: |
+  Cash means bills and coins.
+yesnomaybe: has_cash
+---
+id: cash
+section: cash_and_insurance
+question: |
+  How much cash did the person who died have?
+fields:
+  - Cash amount: cash
+    hide if: cash_unknown
+    datatype: currency
+    min: 0
+    hint: e.g., $1,200.
+  - I don't know: cash_unknown
+    datatype: yesno
+---
+id: bank_account_exists
+section: cash_and_insurance
+question: |
+  Did the person who died have a checking, savings, or money market account?
+subquestion: |
+  Money market account is a bank account.
+yesnomaybe: bank_account_exists
+---
+id: bank_account_joint
+section: cash_and_insurance
+question: |
+  Is the bank account joint?
+subquestion: |
+  Joint means more than one person owns it.
+yesnomaybe: bank_account_joint
+---
+id: bank_account_beneficiary
+section: cash_and_insurance
+question: |
+  Who is the beneficiary of the bank account?
+subquestion: |
+  Beneficiary is the person who gets the account.
+fields:
+  - Account person: bank_account_beneficiary
+    hide if: bank_account_beneficiary_unknown
+    datatype: text
+  - I don't know: bank_account_beneficiary_unknown
+    datatype: yesno
+---
+id: has_life_insurance
+section: cash_and_insurance
+question: |
+  Did the person who died have life insurance?
+subquestion: |
+  Life insurance pays money when someone dies.
+yesnomaybe: has_life_insurance
+---
+id: life_insurance_fmv
+section: cash_and_insurance
+question: |
+  What is the fair market value of the life insurance?
+subquestion: |
+  This is the amount it is worth now.
+fields:
+  - Life insurance value: life_insurance_fmv
+    hide if: life_insurance_fmv_unknown
+    datatype: currency
+    min: 0
+  - I don't know: life_insurance_fmv_unknown
+    datatype: yesno
+---
+id: life_insurance_beneficiary
+section: cash_and_insurance
+question: |
+  Who is the beneficiary of the life insurance?
+subquestion: |
+  Beneficiary is the person who gets the money.
+fields:
+  - Life insurance person: life_insurance_beneficiary
+    hide if: life_insurance_beneficiary_unknown
+    datatype: text
+  - I don't know: life_insurance_beneficiary_unknown
+    datatype: yesno
+---
+id: has_annuity
+section: cash_and_insurance
+question: |
+  Did the person who died have an annuity?
+subquestion: |
+  An annuity is a contract that pays money over time.
+yesnomaybe: has_annuity
+---
+id: annuity_fmv
+section: cash_and_insurance
+question: |
+  What is the fair market value of the annuity?
+subquestion: |
+  This is the amount it is worth now.
+fields:
+  - Annuity value: annuity_fmv
+    hide if: annuity_fmv_unknown
+    datatype: currency
+    min: 0
+  - I don't know: annuity_fmv_unknown
+    datatype: yesno
+---
+id: annuity_employer
+section: cash_and_insurance
+question: |
+  What is the company or employer name for the annuity?
+fields:
+  - Employer name: annuity_employer
+    hide if: annuity_employer_unknown
+    datatype: text
+    hint: e.g., Acme Company
+  - I don't know: annuity_employer_unknown
+    datatype: yesno
+---
+id: annuity_beneficiary
+section: cash_and_insurance
+question: |
+  Who is the beneficiary of the annuity?
+subquestion: |
+  Beneficiary is the person who gets the money.
+fields:
+  - Annuity money person: annuity_beneficiary
+    hide if: annuity_beneficiary_unknown
+    datatype: text
+  - I don't know: annuity_beneficiary_unknown
+    datatype: yesno
+---
+# other_assets
+---
+id: has_ira
+section: other_assets
+question: |
+  Did the person who died have an Individual Retirement Account (IRA)?
+yesnomaybe: has_ira
+---
+id: ira_fmv
+section: other_assets
+question: |
+  What is the fair market value of the IRA?
+subquestion: |
+  This is the amount it is worth now.
+fields:
+  - IRA value: ira_fmv
+    hide if: ira_fmv_unknown
+    datatype: currency
+    min: 0
+  - I don't know: ira_fmv_unknown
+    datatype: yesno
+---
+id: ira_employer
+section: other_assets
+question: |
+  What is the employer name for the IRA?
+fields:
+  - Employer name: ira_employer
+    hide if: ira_employer_unknown
+    datatype: text
+    hint: e.g., Acme Company.
+  - I don't know: ira_employer_unknown
+    datatype: yesno
+---
+id: ira_beneficiary
+section: other_assets
+question: |
+  Who is the beneficiary of the IRA?
+subquestion: |
+  Beneficiary is the person who gets the money.
+fields:
+  - Person getting money: ira_beneficiary
+    hide if: ira_beneficiary_unknown
+    datatype: text
+  - I don't know: ira_beneficiary_unknown
+    datatype: yesno
+---
+id: has_stocks_bonds
+section: other_assets
+question: |
+  Did the person who died have stocks or bonds?
+subquestion: |
+  Stocks and bonds are types of investments.
+yesnomaybe: has_stocks_bonds
+---
+id: stocks_bonds_fmv
+section: other_assets
+question: |
+  What is the fair market value of the stocks or bonds?
+subquestion: |
+  This is the amount they are worth now.
+fields:
+  - Stock or bond value: stocks_bonds_fmv
+    hide if: stocks_bonds_fmv_unknown
+    datatype: currency
+    min: 0
+  - I don't know: stocks_bonds_fmv_unknown
+    datatype: yesno
+---
+id: stocks_bonds_employer
+section: other_assets
+question: |
+  What is the employer name for the stocks or bonds?
+fields:
+  - Employer name: stocks_bonds_employer
+    hide if: stocks_bonds_employer_unknown
+    datatype: text
+    hint: e.g., Acme Company
+  - I don't know: stocks_bonds_employer_unknown
+    datatype: yesno
+---
+id: stocks_bonds_beneficiary
+section: other_assets
+question: |
+  Who is the beneficiary of the stocks or bonds?
+subquestion: |
+  Beneficiary is the person who gets them.
+fields:
+  - Person's name: stocks_bonds_beneficiary
+    hide if: stocks_bonds_beneficiary_unknown
+    datatype: text
+  - I don't know: stocks_bonds_beneficiary_unknown
+    datatype: yesno
+---
+id: has_retirement
+section: other_assets
+question: |
+  Did the person who died have a retirement or profit-sharing account?
+subquestion: |
+  Profit-sharing account is a work savings plan.
+yesnomaybe: has_retirement
+---
+id: retirement_fmv
+section: other_assets
+question: |
+  What is the fair market value of the account?
+subquestion: |
+  This is the amount it is worth now.
+fields:
+  - Account value: retirement_fmv
+    hide if: retirement_fmv_unknown
+    datatype: currency
+    min: 0
+  - I don't know: retirement_fmv_unknown
+    datatype: yesno
+---
+id: retirement_employer
+section: other_assets
+question: |
+  What is the employer name for the account?
+fields:
+  - Employer name: retirement_employer
+    hide if: retirement_employer_unknown
+    datatype: text
+    hint: e.g., Acme Company
+  - I don't know: retirement_employer_unknown
+    datatype: yesno
+---
+id: retirement_beneficiary
+section: other_assets
+question: |
+  Who is the beneficiary of the account?
+subquestion: |
+  Beneficiary is the person who gets the money.
+fields:
+  - Person getting money: retirement_beneficiary
+    hide if: retirement_beneficiary_unknown
+    datatype: text
+  - I don't know: retirement_beneficiary_unknown
+    datatype: yesno
+---
+id: has_us_savings_bonds
+section: other_assets
+question: |
+  Did the person who died have United States savings bonds?
+subquestion: |
+  United States savings bonds are government savings certificates.
+yesnomaybe: has_us_savings_bonds
+---
+id: us_savings_bonds
+section: other_assets
+question: |
+  What United States savings bonds did the person who died have?
+fields:
+  - Savings bonds: us_savings_bonds
+    hide if: us_savings_bonds_unknown
+    datatype: text
+    hint: e.g., Series EE bonds.
+  - I don't know: us_savings_bonds_unknown
+    datatype: yesno
+---
+id: owned_business
+section: other_assets
+question: |
+  Did the person who died own a business?
+subquestion: |
+  A business can be a company or trade.
+yesnomaybe: owned_business
+---
+id: has_other_assets
+section: other_assets
+question: |
+  Did the person who died have other assets?
+subquestion: |
+  Assets are things that have value.
+yesnomaybe: has_other_assets
+---
+id: other_assets
+section: other_assets
+question: |
+  What other assets did the person who died have?
+fields:
+  - Other assets: other_assets
+    hide if: other_assets_unknown
+    datatype: text
+    hint: e.g., a boat.
+  - I don't know: other_assets_unknown
+    datatype: yesno
+---
+id: safe_deposit_box
+section: other_assets
+question: |
+  Did the person who died own a safe deposit box?
+subquestion: |
+  A safe deposit box is at a bank.
+yesnomaybe: safe_deposit_box
+---
+# will_and_probate
+---
+id: has_will
+section: will_and_probate
+question: |
+  Did the person who died have a Will?
+subquestion: |
+  A Will is a legal document for after death.
+yesnomaybe: has_will
+---
+id: will_date
+section: will_and_probate
+question: |
+  What is the date of the Will?
+subquestion: |
+  This is the date the Will was signed.
+fields:
+  - Will date: will_date
+    hide if: will_date_unknown
+    datatype: date
+  - I don't know: will_date_unknown
+    datatype: yesno
+---
+id: codicil_exists
+section: will_and_probate
+question: |
+  Was there a codicil to the Will?
+subquestion: |
+  A codicil is a change to a Will.
+yesnomaybe: codicil_exists
+---
+id: codicil_date
+section: will_and_probate
+question: |
+  What is the date of the codicil?
+subquestion: |
+  This is the date the change was signed.
+fields:
+  - Change date: codicil_date
+    hide if: codicil_date_unknown
+    datatype: date
+  - I don't know: codicil_date_unknown
+    datatype: yesno
+---
+id: will_original_or_copy
+section: will_and_probate
+question: |
+  Is the Will an original or a copy?
+fields:
+  - Original or copy: will_original_or_copy
+    hide if: will_original_or_copy_unknown
+    datatype: text
+    hint: e.g., original
+  - I don't know: will_original_or_copy_unknown
+    datatype: yesno
+---
+id: will_current_location
+section: will_and_probate
+question: |
+  Where is the Will now?
+fields:
+  - Will location: will_current_location
+    hide if: will_current_location_unknown
+    datatype: text
+    hint: e.g., the lawyer's office
+  - I don't know: will_current_location_unknown
+    datatype: yesno
+---
+id: will_contest
+section: will_and_probate
+question: |
+  Will anyone contest the Will?
+subquestion: |
+  Contest means challenge in court.
+yesnomaybe: will_contest
+---
+id: will_contest_reason
+section: will_and_probate
+question: |
+  Why will someone contest the Will?
+fields:
+  - Contest reason: will_contest_reason
+    hide if: will_contest_reason_unknown
+    datatype: text
+    input type: area
+    rows: 4
+    hint: e.g., they say they were not treated fairly.
+  - I don't know: will_contest_reason_unknown
+    datatype: yesno
+---
+id: has_will_beneficiaries
+section: will_and_probate
+question: |
+  Does the Will name any beneficiaries?
+subquestion: |
+  Beneficiaries are people who get something from the Will.
+yesnomaybe: has_will_beneficiaries
+---
+id: will_beneficiary_name
+section: will_and_probate
+question: |
+  What is the name of one beneficiary in the Will?
+subquestion: |
+  If you don't know the full name, write what you know.
+fields:
+  - Name: will_beneficiary_list[i].will_beneficiary_name
+    datatype: text
+    hint: e.g., Jane Smith
+---
+id: will_beneficiary_relationship
+section: will_and_probate
+question: |
+  What is this beneficiary's relationship to the person who died?
+fields:
+  - Relationship: will_beneficiary_list[i].will_beneficiary_relationship
+    hide if: will_beneficiary_list[i].will_beneficiary_relationship_unknown
+    datatype: text
+    hint: e.g., daughter
+  - I don't know: will_beneficiary_list[i].will_beneficiary_relationship_unknown
+    datatype: yesno
+---
+id: will_beneficiary_another
+section: will_and_probate
+question: |
+  Do you have another will beneficiary?
+field: will_beneficiary_list.there_is_another
+buttons:
+  - "No": False
+  - "Yes": True
+---
+code: |
+  will_beneficiary_list[i].will_beneficiary_name
+  will_beneficiary_list[i].will_beneficiary_relationship_unknown
+  will_beneficiary_list[i].complete = True
+---
+id: personal_representative
+section: will_and_probate
+question: |
+  Who does the Will name as Personal Representative?
+subquestion: |
+  Personal Representative means the person who handles the affairs after death.
+fields:
+  - Person named in will: personal_representative
+    hide if: personal_representative_unknown
+    datatype: text
+  - I don't know: personal_representative_unknown
+    datatype: yesno
+---
+id: alternate_personal_representative
+section: will_and_probate
+question: |
+  Who does the Will name as alternate Personal Representative?
+subquestion: |
+  Alternate means the backup person.
+fields:
+  - Backup person: alternate_personal_representative
+    hide if: alternate_personal_representative_unknown
+    datatype: text
+  - I don't know: alternate_personal_representative_unknown
+    datatype: yesno
+---
+id: has_probate_contest_person
+section: will_and_probate
+question: |
+  Is there a person who may challenge the probate?
+subquestion: |
+  Probate is the court process for a will.
+yesnomaybe: has_probate_contest_person
+---
+id: probate_contest_person
+section: will_and_probate
+question: |
+  What is the name of that person?
+fields:
+  - Person's name: probate_contest_person
+    hide if: probate_contest_person_unknown
+    datatype: text
+    hint: e.g., Jane Smith
+  - I don't know: probate_contest_person_unknown
+    datatype: yesno
+---
+id: has_trust
+section: will_and_probate
+question: |
+  Did the person who died have a trust?
+subquestion: |
+  A trust is a legal plan for money or property.
+yesnomaybe: has_trust
+---
+# death_and_documents
+---
+id: access_original_death_certificate
+section: death_and_documents
+question: |
+  Do you have access to an original death certificate?
+subquestion: |
+  Original means the first paper, not a copy.
+field: access_original_death_certificate
+buttons:
+  - "No": False
+  - "Yes": True
+---
+id: access_original_death_certificate_reason
+section: death_and_documents
+question: |
+  What is the reason for the missing death certificate?
+fields:
+  - Reason: access_original_death_certificate_reason
+    datatype: text
+    input type: area
+    rows: 4
+    hint: e.g., I have not ordered it yet.
+---
+id: proof_funeral_bill_paid
+section: death_and_documents
+question: |
+  Do you have proof that someone paid the funeral bill?
+subquestion: |
+  Proof can be a receipt or letter.
+field: proof_funeral_bill_paid
+buttons:
+  - "No": False
+  - "Yes": True
+---
+id: death_in_facility
+section: death_and_documents
+question: |
+  Did the person who died pass away in a hospital, hospice, or recovery facility?
+subquestion: |
+  Recovery facility means a care center.
+yesnomaybe: death_in_facility
+---
+id: facility_bill_paid
+section: death_and_documents
+question: |
+  Has anyone paid that facility bill?
+yesnomaybe: facility_bill_paid
+---
+id: creditors_exists
+section: death_and_documents
+question: |
+  Did the person who died have any creditors?
+subquestion: |
+  Creditors are people or companies owed money.
+yesnomaybe: creditors_exists
+---
+id: creditors_details
+section: death_and_documents
+question: |
+  What are the creditor details for one creditor?
+subquestion: |
+  Write what you know, like who is owed money and about how much.
+fields:
+  - Creditor details: creditor_list[i].creditors_details
+    datatype: text
+    input type: area
+    rows: 4
+    hint: e.g., Jane Smith, $1,200, 01/15/1990.
+---
+id: creditor_another
+section: death_and_documents
+question: |
+  Do you have another creditor?
+field: creditor_list.there_is_another
+buttons:
+  - "No": False
+  - "Yes": True
+---
+code: |
+  creditor_list[i].creditors_details
+  creditor_list[i].complete = True
+---
+id: has_fee_waiver_application
+section: death_and_documents
+question: |
+  Have you filled out an application to not pay court fees?
+subquestion: |
+  This is for people who cannot afford court fees.
+field: has_fee_waiver_application
+buttons:
+  - "No": False
+  - "Yes": True
+---
+id: attachment_indigent_status
+section: death_and_documents
+question: |
+  Upload the completed application that shows you cannot pay fees.
+fields:
+  - Fee waiver file: attachment_indigent_status
+    required: False
+    datatype: file
+---
+id: attachment_will
+section: death_and_documents
+question: |
+  Upload the Will.
+subquestion: |
+  It should show the Will's date and signature.
+fields:
+  - Will file: attachment_will
+    required: False
+    datatype: file
+---
+id: attachment_funeral_bill
+section: death_and_documents
+question: |
+  Upload the funeral bill.
+subquestion: |
+  % if proof_funeral_bill_paid:
+  Upload the funeral bill or the receipt that shows it was paid.
+  % else:
+  If you have the funeral bill, upload it even if it has not been paid. If you don't have it, just continue.
+  % endif
+fields:
+  - Funeral bill: attachment_funeral_bill
+    required: False
+    datatype: file
+---
+id: attachment_creditor_bills
+section: death_and_documents
+question: |
+  Upload bills from creditors.
+subquestion: |
+  Bills should show the creditor and amount owed.
+fields:
+  - Creditor bills: attachment_creditor_bills
+    required: False
+    datatype: file
+---
+id: attachment_death_certificate
+section: death_and_documents
+question: |
+  Upload the death certificate.
+subquestion: |
+  A copy without the cause of death is best.
+fields:
+  - Death certificate: attachment_death_certificate
+    required: False
+    datatype: file
+---
+# sign_here
+---
+id: client_signature
+section: sign_here
+question: |
+  Sign here.
+signature: client_signature
+---
+id: client_signature_date
+section: sign_here
+question: |
+  What is today's date?
+fields:
+  - Date: client_signature_date
+    datatype: date
+    hint: e.g., 01/15/1990
+---
+id: review_about_the_people
+section: about_the_people
+question: |
+  Check Your Answers — About the People
+subquestion: |
+  - Your full name: ${ client_name }
+  - Client address: ${ client_address_street }${ ", " + client_address_unit if client_address_unit else "" }, ${ client_address_city }, ${ client_address_state }, ${ client_address_zip }
+  - Relationship: ${ relation_to_decedent }
+  - Decedent's full name: ${ decedent_name }
+  - Date of birth: ${ "Unknown" if decedent_date_of_birth_unknown else decedent_date_of_birth }
+  - Social Security number: ${ "Unknown" if decedent_social_security_number_unknown else decedent_social_security_number }
+  % if decedent_last_known_address_unknown:
+  - Decedent last known address: Unknown
+  % else:
+  - Decedent last known address: ${ decedent_last_known_address_street }${ ", " + decedent_last_known_address_unit if decedent_last_known_address_unit else "" }, ${ decedent_last_known_address_city }, ${ decedent_last_known_address_state }, ${ decedent_last_known_address_zip }
+  % endif
+  - Date of death: ${ "Unknown" if decedent_date_of_death_unknown else decedent_date_of_death }
+  - State: ${ "Unknown" if decedent_state_of_domicile_unknown else decedent_state_of_domicile }
+  - County: ${ "Unknown" if decedent_county_of_domicile_unknown else decedent_county_of_domicile }
+  - State of death: ${ "Unknown" if decedent_state_of_death_unknown else decedent_state_of_death }
+  - County of death: ${ "Unknown" if decedent_county_of_death_unknown else decedent_county_of_death }
+  ${ action_button_html(url_action('edit_about_the_people'), label='Change these answers', color='secondary', size='sm') }
+continue button field: review_about_the_people_done
+continue button label: "Looks right — continue"
+---
+event: edit_about_the_people
+code: |
+  invalidate("decedent_county_of_death")
+  invalidate("decedent_state_of_death")
+  invalidate("decedent_county_of_domicile")
+  invalidate("decedent_state_of_domicile")
+  invalidate("decedent_date_of_death")
+  invalidate("decedent_last_known_address_zip")
+  invalidate("decedent_last_known_address_state")
+  invalidate("decedent_last_known_address_city")
+  invalidate("decedent_last_known_address_unit")
+  invalidate("decedent_last_known_address_street")
+  invalidate("decedent_social_security_number")
+  invalidate("decedent_date_of_birth")
+  invalidate("decedent_name")
+  invalidate("relation_to_decedent")
+  invalidate("client_address_zip")
+  invalidate("client_address_state")
+  invalidate("client_address_city")
+  invalidate("client_address_unit")
+  invalidate("client_address_street")
+  invalidate("client_name")
+  invalidate("decedent_date_of_birth_unknown")
+  invalidate("decedent_social_security_number_unknown")
+  invalidate("decedent_last_known_address_unknown")
+  invalidate("decedent_date_of_death_unknown")
+  invalidate("decedent_state_of_domicile_unknown")
+  invalidate("decedent_county_of_domicile_unknown")
+  invalidate("decedent_state_of_death_unknown")
+  invalidate("decedent_county_of_death_unknown")
+  invalidate("review_about_the_people_done")
+  invalidate("final_review_done")
+  invalidate("set_conditional_defaults")
+---
+id: review_family_and_former_spouses
+section: family_and_former_spouses
+question: |
+  Check Your Answers — Family and Former Spouses
+subquestion: |
+  - Married at death: ${ ynu(married_at_death) }
+  % if married_at_death:
+  - Marriage date: ${ "Unknown" if date_of_marriage_unknown else date_of_marriage }
+  - Surviving partner: ${ ynu(client_is_surviving_spouse) }
+  % if client_is_surviving_spouse:
+  - Years married: ${ surviving_spouse_marriage_length }
+  - Other states: ${ ynu(spouse_resided_other_states) }
+  % for item in other_state_list:
+  - State name: ${ item.list_states_other_than_florida }
+  % endfor
+  % endif
+  % endif
+  - Ever divorced: ${ ynu(decedent_divorced) }
+  % for item in former_spouse_list:
+  - Former partner name: ${ item.former_spouse_name }
+  - Divorce date: ${ "Unknown" if item.former_spouse_divorce_date_unknown else item.former_spouse_divorce_date }
+  - Dead: ${ ynu(item.former_spouse_deceased) }
+  % if item.former_spouse_deceased:
+  - Death date: ${ "Unknown" if item.former_spouse_date_of_death_unknown else item.former_spouse_date_of_death }
+  % endif
+  % endfor
+  - Shared property: ${ ynu(property_with_deceased_former_spouse) }
+  % if property_with_deceased_former_spouse:
+  % if property_with_deceased_former_spouse_address_unknown:
+  - Property with deceased former spouse address: Unknown
+  % else:
+  - Property with deceased former spouse address: ${ property_with_deceased_former_spouse_address_street }${ ", " + property_with_deceased_former_spouse_address_unit if property_with_deceased_former_spouse_address_unit else "" }, ${ property_with_deceased_former_spouse_address_city }, ${ property_with_deceased_former_spouse_address_state }, ${ property_with_deceased_former_spouse_address_zip }
+  % endif
+  % endif
+  ${ action_button_html(url_action('edit_family_and_former_spouses'), label='Change these answers', color='secondary', size='sm') }
+continue button field: review_family_and_former_spouses_done
+continue button label: "Looks right — continue"
+---
+event: edit_family_and_former_spouses
+code: |
+  invalidate("property_with_deceased_former_spouse_address_zip")
+  invalidate("property_with_deceased_former_spouse_address_state")
+  invalidate("property_with_deceased_former_spouse_address_city")
+  invalidate("property_with_deceased_former_spouse_address_unit")
+  invalidate("property_with_deceased_former_spouse_address_street")
+  invalidate("property_with_deceased_former_spouse")
+  former_spouse_list.clear()
+  undefine("former_spouse_list.gathered")
+  invalidate("decedent_divorced")
+  other_state_list.clear()
+  undefine("other_state_list.gathered")
+  invalidate("spouse_resided_other_states")
+  invalidate("surviving_spouse_marriage_length")
+  invalidate("client_is_surviving_spouse")
+  invalidate("date_of_marriage")
+  invalidate("married_at_death")
+  invalidate("date_of_marriage_unknown")
+  invalidate("property_with_deceased_former_spouse_address_unknown")
+  invalidate("review_family_and_former_spouses_done")
+  invalidate("final_review_done")
+  invalidate("set_conditional_defaults")
+---
+id: review_heirs
+section: heirs
+question: |
+  Check Your Answers — Heirs
+subquestion: |
+  % for group in [heir_children, heir_grandchildren, heir_siblings, heir_parents]:
+  **${ group.title }**
+
+  - ${ group.gate_label }: ${ ynu(group.has_any) }
+  % for item in group:
+  - ${ item.heir_name } (${ item.heir_relationship or "relationship unknown" })
+      - Living: ${ ynu(item.heir_living) }
+      % if item.heir_living is False:
+      - Date of death: ${ "Unknown" if item.heir_date_of_death_unknown else item.heir_date_of_death }
+      % else:
+      - Address: ${ heir_address(item) }
+      - Date of birth: ${ "Unknown" if item.heir_date_of_birth_unknown else item.heir_date_of_birth }
+      % endif
+  % endfor
+
+  % endfor
+  ${ action_button_html(url_action('edit_heirs'), label='Change these answers', color='secondary', size='sm') }
+continue button field: review_heirs_done
+continue button label: "Looks right — continue"
+---
+event: edit_heirs
+code: |
+  # The heir lists are cleared, so people are re-asked, not kept.
+  # reset_gathered() also clears there_is_another; clearing only `gathered`
+  # would leave it False, and just one person per list could be re-entered.
+  heir_children.clear()
+  heir_children.reset_gathered()
+  heir_grandchildren.clear()
+  heir_grandchildren.reset_gathered()
+  heir_siblings.clear()
+  heir_siblings.reset_gathered()
+  heir_parents.clear()
+  heir_parents.reset_gathered()
+  undefine("heir_children.has_any", "heir_grandchildren.has_any",
+           "heir_siblings.has_any", "heir_parents.has_any")
+  invalidate("review_heirs_done")
+  invalidate("final_review_done")
+  invalidate("set_conditional_defaults")
+---
+id: review_property
+section: property
+question: |
+  Check Your Answers — Property
+subquestion: |
+  - Owned land or buildings: ${ ynu(real_property_exists) }
+  % if real_property_exists:
+  % if real_property_address_unknown:
+  - Real property address: Unknown
+  % else:
+  - Real property address: ${ real_property_address_street }${ ", " + real_property_address_unit if real_property_address_unit else "" }, ${ real_property_address_city }, ${ real_property_address_state }, ${ real_property_address_zip }
+  % endif
+  - Property value: ${ "Unknown" if real_property_fmv_unknown else currency(real_property_fmv) }
+  - Sole or joint: ${ "Unknown" if real_property_ownership_unknown else real_property_ownership }
+  - Mortgage balance: ${ "Unknown" if real_property_mortgage_balance_unknown else currency(real_property_mortgage_balance) }
+  - Family home: ${ ynu(real_property_homestead) }
+  % endif
+  - Own personal items: ${ ynu(personal_property_exists) }
+  % for item in personal_property_list:
+  - Property type: ${ ", ".join(item.personal_property_type.true_values()) }
+  - Current location: ${ "Unknown" if item.personal_property_current_location_unknown else item.personal_property_current_location }
+  - Item value: ${ "Unknown" if item.personal_property_fmv_unknown else currency(item.personal_property_fmv) }
+  - Ownership: ${ "Unknown" if item.personal_property_ownership_unknown else item.personal_property_ownership }
+  - Loan balance: ${ "Unknown" if item.personal_property_loan_balance_unknown else currency(item.personal_property_loan_balance) }
+  % endfor
+  % if real_property_exists:
+  - Property deeds: ${ "Uploaded" if attachment_deeds else "Not uploaded" }
+  % endif
+  % if needs_titles:
+  - Titles: ${ "Uploaded" if attachment_titles else "Not uploaded" }
+  % endif
+  ${ action_button_html(url_action('edit_property'), label='Change these answers', color='secondary', size='sm') }
+continue button field: review_property_done
+continue button label: "Looks right — continue"
+---
+event: edit_property
+code: |
+  invalidate("attachment_titles")
+  invalidate("attachment_deeds")
+  # personal_property_list is cleared — one-at-a-time rows are re-asked, not kept
+  personal_property_list.clear()
+  undefine("personal_property_list.gathered")
+  invalidate("personal_property_exists")
+  invalidate("real_property_homestead")
+  invalidate("real_property_mortgage_balance")
+  invalidate("real_property_ownership")
+  invalidate("real_property_fmv")
+  invalidate("real_property_address_zip")
+  invalidate("real_property_address_state")
+  invalidate("real_property_address_city")
+  invalidate("real_property_address_unit")
+  invalidate("real_property_address_street")
+  invalidate("real_property_exists")
+  invalidate("real_property_address_unknown")
+  invalidate("real_property_fmv_unknown")
+  invalidate("real_property_ownership_unknown")
+  invalidate("real_property_mortgage_balance_unknown")
+  invalidate("review_property_done")
+  invalidate("final_review_done")
+  invalidate("set_conditional_defaults")
+---
+id: review_cash_and_insurance
+section: cash_and_insurance
+question: |
+  Check Your Answers — Cash and Insurance
+subquestion: |
+  - Had cash: ${ ynu(has_cash) }
+  % if has_cash:
+  - Cash amount: ${ "Unknown" if cash_unknown else currency(cash) }
+  % endif
+  - Bank account: ${ ynu(bank_account_exists) }
+  % if bank_account_exists:
+  - Joint account: ${ ynu(bank_account_joint) }
+  - Account person: ${ "Unknown" if bank_account_beneficiary_unknown else bank_account_beneficiary }
+  % endif
+  - Life insurance: ${ ynu(has_life_insurance) }
+  % if has_life_insurance:
+  - Life insurance value: ${ "Unknown" if life_insurance_fmv_unknown else currency(life_insurance_fmv) }
+  - Life insurance person: ${ "Unknown" if life_insurance_beneficiary_unknown else life_insurance_beneficiary }
+  % endif
+  - Annuity: ${ ynu(has_annuity) }
+  % if has_annuity:
+  - Annuity value: ${ "Unknown" if annuity_fmv_unknown else currency(annuity_fmv) }
+  - Employer name: ${ "Unknown" if annuity_employer_unknown else annuity_employer }
+  - Annuity money person: ${ "Unknown" if annuity_beneficiary_unknown else annuity_beneficiary }
+  % endif
+  ${ action_button_html(url_action('edit_cash_and_insurance'), label='Change these answers', color='secondary', size='sm') }
+continue button field: review_cash_and_insurance_done
+continue button label: "Looks right — continue"
+---
+event: edit_cash_and_insurance
+code: |
+  invalidate("annuity_beneficiary")
+  invalidate("annuity_employer")
+  invalidate("annuity_fmv")
+  invalidate("has_annuity")
+  invalidate("life_insurance_beneficiary")
+  invalidate("life_insurance_fmv")
+  invalidate("has_life_insurance")
+  invalidate("bank_account_beneficiary")
+  invalidate("bank_account_joint")
+  invalidate("bank_account_exists")
+  invalidate("cash")
+  invalidate("has_cash")
+  invalidate("cash_unknown")
+  invalidate("bank_account_beneficiary_unknown")
+  invalidate("life_insurance_fmv_unknown")
+  invalidate("life_insurance_beneficiary_unknown")
+  invalidate("annuity_fmv_unknown")
+  invalidate("annuity_employer_unknown")
+  invalidate("annuity_beneficiary_unknown")
+  invalidate("review_cash_and_insurance_done")
+  invalidate("final_review_done")
+  invalidate("set_conditional_defaults")
+---
+id: review_other_assets
+section: other_assets
+question: |
+  Check Your Answers — Other Assets
+subquestion: |
+  - Had an IRA: ${ ynu(has_ira) }
+  % if has_ira:
+  - IRA value: ${ "Unknown" if ira_fmv_unknown else currency(ira_fmv) }
+  - Employer name: ${ "Unknown" if ira_employer_unknown else ira_employer }
+  - Person getting money: ${ "Unknown" if ira_beneficiary_unknown else ira_beneficiary }
+  % endif
+  - Stocks or bonds: ${ ynu(has_stocks_bonds) }
+  % if has_stocks_bonds:
+  - Stock or bond value: ${ "Unknown" if stocks_bonds_fmv_unknown else currency(stocks_bonds_fmv) }
+  - Employer name: ${ "Unknown" if stocks_bonds_employer_unknown else stocks_bonds_employer }
+  - Person's name: ${ "Unknown" if stocks_bonds_beneficiary_unknown else stocks_bonds_beneficiary }
+  % endif
+  - Retirement account: ${ ynu(has_retirement) }
+  % if has_retirement:
+  - Account value: ${ "Unknown" if retirement_fmv_unknown else currency(retirement_fmv) }
+  - Employer name: ${ "Unknown" if retirement_employer_unknown else retirement_employer }
+  - Person getting money: ${ "Unknown" if retirement_beneficiary_unknown else retirement_beneficiary }
+  % endif
+  - US savings bonds: ${ ynu(has_us_savings_bonds) }
+  % if has_us_savings_bonds:
+  - Savings bonds: ${ "Unknown" if us_savings_bonds_unknown else us_savings_bonds }
+  % endif
+  - Business owned: ${ ynu(owned_business) }
+  - Other assets: ${ ynu(has_other_assets) }
+  % if has_other_assets:
+  - Other assets: ${ "Unknown" if other_assets_unknown else other_assets }
+  % endif
+  - Safe deposit box: ${ ynu(safe_deposit_box) }
+  ${ action_button_html(url_action('edit_other_assets'), label='Change these answers', color='secondary', size='sm') }
+continue button field: review_other_assets_done
+continue button label: "Looks right — continue"
+---
+event: edit_other_assets
+code: |
+  invalidate("safe_deposit_box")
+  invalidate("other_assets")
+  invalidate("has_other_assets")
+  invalidate("owned_business")
+  invalidate("us_savings_bonds")
+  invalidate("has_us_savings_bonds")
+  invalidate("retirement_beneficiary")
+  invalidate("retirement_employer")
+  invalidate("retirement_fmv")
+  invalidate("has_retirement")
+  invalidate("stocks_bonds_beneficiary")
+  invalidate("stocks_bonds_employer")
+  invalidate("stocks_bonds_fmv")
+  invalidate("has_stocks_bonds")
+  invalidate("ira_beneficiary")
+  invalidate("ira_employer")
+  invalidate("ira_fmv")
+  invalidate("has_ira")
+  invalidate("ira_fmv_unknown")
+  invalidate("ira_employer_unknown")
+  invalidate("ira_beneficiary_unknown")
+  invalidate("stocks_bonds_fmv_unknown")
+  invalidate("stocks_bonds_employer_unknown")
+  invalidate("stocks_bonds_beneficiary_unknown")
+  invalidate("retirement_fmv_unknown")
+  invalidate("retirement_employer_unknown")
+  invalidate("retirement_beneficiary_unknown")
+  invalidate("us_savings_bonds_unknown")
+  invalidate("other_assets_unknown")
+  invalidate("review_other_assets_done")
+  invalidate("final_review_done")
+  invalidate("set_conditional_defaults")
+---
+id: review_will_and_probate
+section: will_and_probate
+question: |
+  Check Your Answers — Will and Probate
+subquestion: |
+  - Had a will: ${ ynu(has_will) }
+  % if has_will:
+  - Will date: ${ "Unknown" if will_date_unknown else will_date }
+  - Will change: ${ ynu(codicil_exists) }
+  % if codicil_exists:
+  - Change date: ${ "Unknown" if codicil_date_unknown else codicil_date }
+  % endif
+  - Original or copy: ${ "Unknown" if will_original_or_copy_unknown else will_original_or_copy }
+  - Will location: ${ "Unknown" if will_current_location_unknown else will_current_location }
+  - Challenge: ${ ynu(will_contest) }
+  % if will_contest:
+  - Contest reason: ${ "Unknown" if will_contest_reason_unknown else will_contest_reason }
+  % endif
+  - Will beneficiaries: ${ ynu(has_will_beneficiaries) }
+  % for item in will_beneficiary_list:
+  - Name: ${ item.will_beneficiary_name }
+  - Relationship: ${ "Unknown" if item.will_beneficiary_relationship_unknown else item.will_beneficiary_relationship }
+  % endfor
+  - Person named in will: ${ "Unknown" if personal_representative_unknown else personal_representative }
+  - Backup person: ${ "Unknown" if alternate_personal_representative_unknown else alternate_personal_representative }
+  % endif
+  - Possible challenge: ${ ynu(has_probate_contest_person) }
+  % if has_probate_contest_person:
+  - Person's name: ${ "Unknown" if probate_contest_person_unknown else probate_contest_person }
+  % endif
+  - Had a trust: ${ ynu(has_trust) }
+  ${ action_button_html(url_action('edit_will_and_probate'), label='Change these answers', color='secondary', size='sm') }
+continue button field: review_will_and_probate_done
+continue button label: "Looks right — continue"
+---
+event: edit_will_and_probate
+code: |
+  # The Will upload is asked in Death and Documents. If they said "No Will",
+  # it was set to None, so clear it; a new "Yes" will then ask for the upload.
+  if not has_will:
+      invalidate("attachment_will")
+  invalidate("has_trust")
+  invalidate("probate_contest_person")
+  invalidate("has_probate_contest_person")
+  invalidate("alternate_personal_representative")
+  invalidate("personal_representative")
+  # will_beneficiary_list is cleared — one-at-a-time rows are re-asked, not kept
+  will_beneficiary_list.clear()
+  undefine("will_beneficiary_list.gathered")
+  invalidate("has_will_beneficiaries")
+  invalidate("will_contest_reason")
+  invalidate("will_contest")
+  invalidate("will_current_location")
+  invalidate("will_original_or_copy")
+  invalidate("codicil_date")
+  invalidate("codicil_exists")
+  invalidate("will_date")
+  invalidate("has_will")
+  invalidate("will_date_unknown")
+  invalidate("codicil_date_unknown")
+  invalidate("will_original_or_copy_unknown")
+  invalidate("will_current_location_unknown")
+  invalidate("will_contest_reason_unknown")
+  invalidate("personal_representative_unknown")
+  invalidate("alternate_personal_representative_unknown")
+  invalidate("probate_contest_person_unknown")
+  invalidate("review_will_and_probate_done")
+  invalidate("final_review_done")
+  invalidate("set_conditional_defaults")
+---
+id: review_death_and_documents
+section: death_and_documents
+question: |
+  Check Your Answers — Death and Documents
+subquestion: |
+  - Original death certificate: ${ ynu(access_original_death_certificate) }
+  % if not access_original_death_certificate:
+  - Reason: ${ access_original_death_certificate_reason }
+  % endif
+  - Funeral bill proof: ${ ynu(proof_funeral_bill_paid) }
+  - Died in facility: ${ ynu(death_in_facility) }
+  % if death_in_facility:
+  - Facility bill paid: ${ ynu(facility_bill_paid) }
+  % endif
+  - Creditors: ${ ynu(creditors_exists) }
+  % for item in creditor_list:
+  - Creditor details: ${ item.creditors_details }
+  % endfor
+  - Fee waiver application: ${ ynu(has_fee_waiver_application) }
+  % if has_fee_waiver_application:
+  - Fee waiver file: ${ "Uploaded" if attachment_indigent_status else "Not uploaded" }
+  % endif
+  % if has_will:
+  - Will file: ${ "Uploaded" if attachment_will else "Not uploaded" }
+  % endif
+  - Funeral bill: ${ "Uploaded" if attachment_funeral_bill else "Not uploaded" }
+  % if creditors_exists:
+  - Creditor bills: ${ "Uploaded" if attachment_creditor_bills else "Not uploaded" }
+  % endif
+  % if access_original_death_certificate:
+  - Death certificate: ${ "Uploaded" if attachment_death_certificate else "Not uploaded" }
+  % endif
+  ${ action_button_html(url_action('edit_death_and_documents'), label='Change these answers', color='secondary', size='sm') }
+continue button field: review_death_and_documents_done
+continue button label: "Looks right — continue"
+---
+event: edit_death_and_documents
+code: |
+  invalidate("attachment_death_certificate")
+  invalidate("attachment_creditor_bills")
+  invalidate("attachment_funeral_bill")
+  invalidate("attachment_will")
+  invalidate("attachment_indigent_status")
+  invalidate("has_fee_waiver_application")
+  # creditor_list is cleared — one-at-a-time rows are re-asked, not kept
+  creditor_list.clear()
+  undefine("creditor_list.gathered")
+  invalidate("creditors_exists")
+  invalidate("facility_bill_paid")
+  invalidate("death_in_facility")
+  invalidate("proof_funeral_bill_paid")
+  invalidate("access_original_death_certificate_reason")
+  invalidate("access_original_death_certificate")
+  invalidate("review_death_and_documents_done")
+  invalidate("final_review_done")
+  invalidate("set_conditional_defaults")
+---
+id: review_sign_here
+section: sign_here
+question: |
+  Check Your Answers — Sign Here
+subquestion: |
+  - Signature: ${ "Signed" if client_signature else "Not signed" }
+  - Date: ${ client_signature_date }
+  ${ action_button_html(url_action('edit_sign_here'), label='Change these answers', color='secondary', size='sm') }
+continue button field: review_sign_here_done
+continue button label: "Looks right — continue"
+---
+event: edit_sign_here
+code: |
+  invalidate("client_signature_date")
+  invalidate("client_signature")
+  invalidate("review_sign_here_done")
+  invalidate("final_review_done")
+  invalidate("set_conditional_defaults")
+---
+id: final_review
+section: review
+question: |
+  Review Your Answers
+subquestion: |
+  Check your answers below. Use Change to go back to a section.
+
+  - About the People: ${ action_button_html(url_action('edit_about_the_people'), label='Change', color='secondary', size='sm') }
+  - Family and Former Spouses: ${ action_button_html(url_action('edit_family_and_former_spouses'), label='Change', color='secondary', size='sm') }
+  - Heirs: ${ action_button_html(url_action('edit_heirs'), label='Change', color='secondary', size='sm') }
+  - Property: ${ action_button_html(url_action('edit_property'), label='Change', color='secondary', size='sm') }
+  - Cash and Insurance: ${ action_button_html(url_action('edit_cash_and_insurance'), label='Change', color='secondary', size='sm') }
+  - Other Assets: ${ action_button_html(url_action('edit_other_assets'), label='Change', color='secondary', size='sm') }
+  - Will and Probate: ${ action_button_html(url_action('edit_will_and_probate'), label='Change', color='secondary', size='sm') }
+  - Death and Documents: ${ action_button_html(url_action('edit_death_and_documents'), label='Change', color='secondary', size='sm') }
+  - Sign Here: ${ action_button_html(url_action('edit_sign_here'), label='Change', color='secondary', size='sm') }
+continue button field: final_review_done
+continue button label: "Yes, everything looks correct"
+prevent going back: True
+---
+id: welcome_screen
+section: intro
+question: |
+  Start the Tool
+subquestion: |
+  This tool helps you gather details about a person who died, the people connected to them, and the things they owned. You can stop and come back later. Have the person's will, bank records, insurance papers, and a list of family members nearby.
+
+  It's OK if you don't know every answer. Choose **I don't know** and keep going.
+continue button field: welcome_screen
+---
+attachment:
+  variable name: questionnaire_doc
+  name: Probate Questionnaire
+  filename: probate_questionnaire
+  content file: heirs_property_form_template.md
+  valid formats:
+    - pdf
+    - docx
+---
+# Builds one PDF: the questionnaire first, then each upload in the order below.
+# pdf_concatenate() converts photos and Word files to PDF. Each upload is
+# converted and appended on its own, so a file that can't be converted or
+# merged (an unsupported format, a password-protected or damaged PDF) is left
+# out and named on the final screen instead of breaking the whole packet.
+# Skipped uploads (None or an empty list) are passed over.
+code: |
+  packet_uploads = [
+      ("Death certificate", attachment_death_certificate),
+      ("Will", attachment_will),
+      ("Property deeds", attachment_deeds),
+      ("Vehicle, boat, or mobile home titles", attachment_titles),
+      ("Funeral bill", attachment_funeral_bill),
+      ("Creditor bills", attachment_creditor_bills),
+      ("Fee waiver application", attachment_indigent_status),
+  ]
+  packet_included = []
+  packet_skipped = []
+  final_packet = questionnaire_doc.pdf
+  for packet_label, packet_upload in packet_uploads:
+      if not packet_upload:
+          continue
+      try:
+          packet_upload_pdf = pdf_concatenate(packet_upload)
+          final_packet = pdf_concatenate(final_packet, packet_upload_pdf, filename="probate_packet.pdf")
+          packet_included.append(packet_label)
+      except Exception:
+          packet_skipped.append(packet_label)
+---
+code: |
+  documents_still_needed = []
+  if not attachment_death_certificate:
+      documents_still_needed.append("the death certificate")
+  if has_will and not attachment_will:
+      documents_still_needed.append("the Will")
+  if real_property_exists and not attachment_deeds:
+      documents_still_needed.append("property deeds")
+  if needs_titles and not attachment_titles:
+      documents_still_needed.append("titles for vehicles, boats, or mobile homes")
+  if not attachment_funeral_bill:
+      documents_still_needed.append("the funeral bill")
+  if creditors_exists and not attachment_creditor_bills:
+      documents_still_needed.append("bills from creditors")
+  if has_fee_waiver_application and not attachment_indigent_status:
+      documents_still_needed.append("your fee waiver application")
+---
+id: final_screen
+event: final_screen
+section: done
+question: |
+  Your packet is ready
+subquestion: |
+  Your packet has your answers about ${ decedent_name } and the papers you uploaded, together in one PDF.
+
+  ${ action_button_html(final_packet.url_for(attachment=True), label="Download your packet", icon="download") }
+
+  % if packet_skipped:
+  **These files could not be added to your packet:** ${ comma_and_list(packet_skipped) }. Keep your own copy to share with the packet.
+  % endif
+
+  **This is not a court form.** Filling it out does not start a probate case or change who owns any property. Do not file it with the court.
+
+  If you or the person helping you needs to edit your answers, [download them as a Word file](${ questionnaire_doc.docx.url_for(attachment=True) }). The Word file does not include the papers you uploaded.
+
+  **What to do next:**
+
+  1. **Save the packet and read it over.** If something is wrong, tell the person helping you.
+  1. **Share it with a legal aid office or a lawyer.** They do not get it automatically. You need to send it or bring it with you.
+  % if documents_still_needed:
+  1. **Look for the papers you did not upload.** If you have them, bring ${ comma_and_list(documents_still_needed) }.
+  % endif
+  1. **Keep original papers safe**${ ", especially the Will" if has_will else "" }. Share copies unless a lawyer asks for an original.
+
+  **Keep it private.** Your packet has private information, like a Social Security number. Only share it with people helping with the estate. If you used a shared or public computer, delete the file from that computer when you are done.
+
+  ${ completion_exit_message }
+buttons:
+  - Exit: exit
+    url: ${ completion_exit_url }
+  - Restart: restart

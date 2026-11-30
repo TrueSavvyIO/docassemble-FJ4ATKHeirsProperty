@@ -1,0 +1,27 @@
+[build-system]
+requires = [
+    "setuptools>=80.9.0",
+]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "docassemble.FJ4ATKHeirsProperty"
+version = "0.0.1"
+description = "This tool helps a user gather details about a person who died, the people connected to them, and the things they owned."
+readme = "README.md"
+authors = [
+    { name = "Jenny Haggard", email = "jenny.haggard@truesavvy.io" },
+]
+dependencies = []
+license = "MIT"
+license-files = [
+    "LICENSE",
+]
+
+[project.urls]
+Homepage = "https://github.com/TrueSavvyIO/docassemble-heirs-property"
+
+[tool.setuptools.packages.find]
+where = [
+    ".",
+]
